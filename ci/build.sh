@@ -103,7 +103,7 @@ export ALLOW_MISSING_DEPENDENCIES=true
 export OUT_DIR=out
 export GOMAXPROCS=2
 # Keep AOSP's shell functions independent of the wrapper's strict shell flags.
-bash -c 'source build/envsetup.sh && lunch twrp_alioth-bp2a-eng && m -j2 bootimage'
+bash -c 'source build/envsetup.sh && lunch twrp_alioth-bp2a-eng && m -j1 bootimage'
 
 image="$src/out/target/product/alioth/boot.img"
 python3 "$top/tools/verify.py" "$image" | tee "$report/inspection.json"

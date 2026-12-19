@@ -63,6 +63,7 @@ jobs:
         env:
           # Leave headroom for the runner while Soong generates the build graph.
           SOONG_GOMEMLIMIT: 12GiB
+          NINJA_STATUS: '[%f/%t %o/sec] '
         run: |
           vmstat -w -t -S M 60 &
           monitor=$!

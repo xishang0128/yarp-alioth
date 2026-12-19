@@ -189,7 +189,7 @@ class PortTests(unittest.TestCase):
         for key, size in zip(images, inputs.PARTITIONS.values(), strict=True):
             self.assertIn(f"BOARD_{key}_PARTITION_SIZE := {size}", board)
         target = (ROOT / "AndroidProducts.mk").read_text().split()[-1]
-        self.assertIn(f"lunch {target} && m -j2 bootimage", (ROOT / "ci/build.sh").read_text())
+        self.assertIn(f"lunch {target} && m -j1 bootimage", (ROOT / "ci/build.sh").read_text())
         cfg = verify.OVERLAY / "system/etc"
         for name in ("recovery.fstab", "twrp.flags"):
             rows = [s.split() for s in (cfg / name).read_text().splitlines()
