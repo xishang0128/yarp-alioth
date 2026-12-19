@@ -1,0 +1,3 @@
+/boot emmc /dev/block/by-name/boot flags=slotselect;flashimg=0;canbewiped=0;wipeingui=0;backup=0
+/vendor_boot emmc /dev/block/by-name/vendor_boot flags=slotselect;flashimg=0;canbewiped=0;wipeingui=0;backup=0
+/dtbo emmc /dev/block/by-name/dtbo flags=slotselect;flashimg=0;canbewiped=0;wipeingui=0;backup=0

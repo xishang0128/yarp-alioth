@@ -1,0 +1,12 @@
+# YARP init.rc constructs the ConfigFS gadget at fs, after early-fs.
+on early-fs
+    mkdir /config 0755 root root
+    setprop sys.usb.controller ${ro.boot.usbcontroller:-a600000.dwc3}
+    setprop sys.usb.configfs 1
+
+# The dual-role SM8250 controller may still be in host mode at recovery entry.
+on fs
+    write /sys/class/udc/${sys.usb.controller}/device/../mode peripheral
+
+on property:init.svc.adbd=stopped
+    setprop sys.usb.ffs.ready 0

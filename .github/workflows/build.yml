@@ -1,0 +1,79 @@
+name: YARP alioth
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: yarp-alioth-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check device settings and boot verifier
+        run: |
+          bash -n ci/build.sh
+          git apply --stat ci/diagnostic.patch
+          python3 -m unittest discover -s tests -v
+  build:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free space on the disposable hosted VM
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
+          df -h / "$RUNNER_TEMP"
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell /usr/share/miniconda \
+            /opt/az /usr/local/aws-cli /opt/google /opt/microsoft /usr/local/julia*
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bc bison build-essential curl flex \
+            fontconfig git gnupg gperf libc6-dev-i386 libgl1-mesa-dev libx11-dev libxml2-utils \
+            lib32z1-dev python3 rsync unzip xsltproc zip zlib1g-dev brotli erofs-utils lz4 cpio
+          sudo apt-get clean
+          need=$((36 - $(awk '/^(MemTotal|SwapTotal):/{n+=$2} END{print int(n/1048576)}' /proc/meminfo)))
+          if (( need > 0 )); then
+            swap="$RUNNER_TEMP/alioth-swap"
+            sudo fallocate -l "${need}G" "$swap"
+            sudo chmod 600 "$swap"
+            sudo mkswap "$swap"
+            sudo swapon "$swap"
+          fi
+          free -h
+          df -h "$RUNNER_TEMP"
+          if (( $(df -BG --output=avail "$RUNNER_TEMP" | tail -1 | tr -dc '0-9') < 55 )); then
+            echo "::error::Less than 55 GiB free after swap setup. Use a larger hosted runner."
+            exit 1
+          fi
+      - name: Sync YARP, build bootimage and inspect ramdisk
+        run: bash ci/build.sh "$RUNNER_TEMP/alioth-build"
+      - name: Upload validated diagnostic image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: yarp-alioth-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/alioth-build/artifact/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload failed build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/alioth-build/reports/
+          if-no-files-found: ignore
+          retention-days: 5

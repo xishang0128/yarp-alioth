@@ -1,0 +1,2 @@
+# Preserve upstream patch context, including empty lines and tab indentation.
+ci/*.patch whitespace=-blank-at-eol,-space-before-tab

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+type vendor_alioth_diag_drm_device, dev_type;
+type vendor_alioth_diag_backlight, fs_type, sysfs_type;
+type vendor_alioth_diag_usb_mode, fs_type, sysfs_type;

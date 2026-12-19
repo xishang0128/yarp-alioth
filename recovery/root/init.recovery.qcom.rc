@@ -1,0 +1,8 @@
+on fs
+    # The platform path is also needed on firmware without androidboot.bootdevice.
+    wait /dev/block/platform/soc/${ro.boot.bootdevice:-1d84000.ufshc} 5
+    symlink /dev/block/platform/soc/${ro.boot.bootdevice:-1d84000.ufshc} /dev/block/bootdevice
+
+on post-fs
+    mkdir /tmp/TWRP 0700 root root
+    mkdir /tmp/recovery 0700 root root

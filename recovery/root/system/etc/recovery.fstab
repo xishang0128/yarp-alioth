@@ -1,0 +1,5 @@
+# Diagnostic allowlist. Do not add data, metadata, persist or firmware here.
+# source                         mount point    type   mount flags  fs_mgr flags
+/dev/block/by-name/boot          /boot          emmc   defaults     slotselect
+/dev/block/by-name/vendor_boot   /vendor_boot   emmc   defaults     slotselect
+/dev/block/by-name/dtbo          /dtbo          emmc   defaults     slotselect

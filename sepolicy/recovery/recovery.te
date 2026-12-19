@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# Direct access for minui and the sysfs battery monitor. No vendor HALs.
+recovery_only(`
+  allow recovery vendor_alioth_diag_drm_device:chr_file { getattr open read write ioctl map };
+  allow recovery vendor_alioth_diag_backlight:file { getattr open read write };
+  allow init vendor_alioth_diag_usb_mode:file { getattr open write };
+  allow recovery self:netlink_kobject_uevent_socket { create bind read getopt setopt };
+
+  # Recovery executables and libraries in the ramdisk carry the rootfs label.
+  domain_trans(init, rootfs, logd)
+  r_dir_file(logd, rootfs)
+')
