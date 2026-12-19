@@ -60,7 +60,14 @@ jobs:
             exit 1
           fi
       - name: Sync YARP, build bootimage and inspect ramdisk
-        run: bash ci/build.sh "$RUNNER_TEMP/alioth-build"
+        env:
+          # Leave headroom for the runner while Soong generates the build graph.
+          SOONG_GOMEMLIMIT: 12GiB
+        run: |
+          vmstat -w -t -S M 60 &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          bash ci/build.sh "$RUNNER_TEMP/alioth-build"
       - name: Upload validated diagnostic image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
