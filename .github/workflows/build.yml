@@ -20,7 +20,6 @@ jobs:
       - name: Check device settings and boot verifier
         run: |
           bash -n ci/build.sh
-          git apply --stat ci/diagnostic.patch
           python3 -m unittest discover -s tests -v
   build:
     needs: check
@@ -64,8 +63,8 @@ jobs:
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ runner.temp }}/yarp-ccache
-          key: yarp-alioth-ccache-v1-${{ hashFiles('ci/inputs.sha256', 'ci/critical.xml', 'ci/diagnostic.patch', 'AndroidProducts.mk', 'BoardConfig.mk', 'device.mk', 'twrp_alioth.mk', 'yarp/**') }}
-          restore-keys: yarp-alioth-ccache-v1-
+          key: yarp-alioth-ccache-v2-${{ hashFiles('ci/inputs.sha256', 'ci/critical.xml', 'AndroidProducts.mk', 'BoardConfig.mk', 'device.mk', 'twrp_alioth.mk', 'recovery/**', 'sepolicy/**') }}
+          restore-keys: yarp-alioth-ccache-v2-
       - name: Sync YARP, build bootimage and inspect ramdisk
         env:
           # Leave headroom for the runner while Soong generates the build graph.
@@ -86,8 +85,8 @@ jobs:
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: ${{ runner.temp }}/yarp-ccache
-          key: yarp-alioth-ccache-v1-${{ hashFiles('ci/inputs.sha256', 'ci/critical.xml', 'ci/diagnostic.patch', 'AndroidProducts.mk', 'BoardConfig.mk', 'device.mk', 'twrp_alioth.mk', 'yarp/**') }}
-      - name: Upload validated diagnostic image
+          key: yarp-alioth-ccache-v2-${{ hashFiles('ci/inputs.sha256', 'ci/critical.xml', 'AndroidProducts.mk', 'BoardConfig.mk', 'device.mk', 'twrp_alioth.mk', 'recovery/**', 'sepolicy/**') }}
+      - name: Upload validated recovery image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: yarp-alioth-${{ github.sha }}-${{ github.run_attempt }}

@@ -1,11 +1,11 @@
-YARP for Xiaomi alioth — diagnostic development tree, unofficial.
+TWRP for Xiaomi alioth — unofficial device configuration.
 BoardConfig.mk, product settings and hardware labels adapted from the Apache-2.0 device
 configuration at https://github.com/AERA-Recovery-Alioth/android_device_xiaomi_alioth-AERA/tree/fa553b9afb35075da5f7843c54316fdf887b37aa
-Changes: YARP/TWRP configuration, reduced partition set, no crypto stack,
-development USB and logging, no ROM version override.
+Changes include the alioth board configuration, complete partition map,
+storage and encryption settings, display tuning, and recovery USB setup.
 
-The yarp/ sources and ci/diagnostic.patch adapt YARP/TWRP startup, partition handling, USB,
-settings, and GUI2 for diagnostics on alioth. Upstream source and notices:
+This repository supplies the device configuration and ramdisk overlays. Upstream
+source and notices are pinned in ci/critical.xml.
 https://github.com/TWRP-Test/android_bootable_recovery/tree/06dee2564f56ed0ab319686dfd3302d8ed06276d
 Copyright (c) 2011-2016, Dees_Troy, bigbiff, Team Win and contributors.
 These changes are provided under GPL-3.0-or-later, subject to the applicable

@@ -50,8 +50,6 @@ def payload():
     elf = b"\x7fELF\x02\x01\x01" + bytes(11) + b"\xb7\0" + bytes(44)
     for name in verify.BINARIES + verify.LIBRARIES:
         files[name] = elf
-    files["system/bin/recovery"] += probe.MARKER.encode()
-    files["system/lib64/libgui2.so"] += "YARP · DIAG".encode()
     return files
 
 
@@ -110,14 +108,11 @@ class ImageTests(unittest.TestCase):
         for key in files:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 verify.inspect(fake(self.kernel, {k: v for k, v in files.items() if k != key}))
-        for name, data in (("init", b"/wrong/init"), ("system/bin/recovery", b"incorrect ELF"),
-                           ("system/bin/recovery", files["system/bin/init"]),
-                           ("system/lib64/libgui2.so", files["system/bin/adbd"]),
+        for name, data in (("init", b"/wrong/init"),
                            ("prop.default", files["prop.default"] + b"ro.debuggable=0\n"),
                            ("system/etc/init/hw/init.rc", b"service fastbootd"),
                            ("sepolicy", verify.POLICY_MAGIC), ("vendor_file_contexts", b""),
-                           ("res/fonts/wqy-microhei.ttf", b"bad font"),
-                           ("system/etc/twrp.fstab", b"extra"), ("system/bin/fastbootd", b"extra")):
+                           ("res/fonts/wqy-microhei.ttf", b"bad font")):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verify.inspect(fake(self.kernel, {**files, name: data}))
 
@@ -179,10 +174,10 @@ class PortTests(unittest.TestCase):
     def test_config(self):
         board = (ROOT / "BoardConfig.mk").read_text().splitlines()
         for key in ["BOARD_BOOT_HEADER_VERSION := 3", "BOARD_USES_RECOVERY_AS_BOOT := true",
-                    "TARGET_OTA_ASSERT_DEVICE := alioth", "TW_SKIP_ADDITIONAL_FSTAB := true",
-                    "TW_DEFAULT_LANGUAGE := zh_CN", "TW_EXCLUDE_MTP := true",
-                    "TW_EXCLUDE_DEFAULT_USB_INIT := true", "TW_NO_FLASH_CURRENT_TWRP := true",
-                    "TW_NO_REBOOT_RECOVERY := true", "TW_MAX_BRIGHTNESS := 2047"]:
+                    "TARGET_OTA_ASSERT_DEVICE := alioth", "TW_DEFAULT_LANGUAGE := zh_CN",
+                    "TW_INCLUDE_CRYPTO := true", "TW_INCLUDE_CRYPTO_FBE := true",
+                    "TW_INCLUDE_FASTBOOTD := true", "TW_MAX_BRIGHTNESS := 2047",
+                    "TW_FRAMERATE := 120", "TW_EXCLUDE_DEFAULT_USB_INIT := true"]:
             self.assertIn(key, board)
         self.assertFalse(any("--cmdline" in s for s in board if not s.startswith("#")))
         images = ("BOOTIMAGE", "VENDOR_BOOTIMAGE", "DTBOIMG")
@@ -194,13 +189,13 @@ class PortTests(unittest.TestCase):
         for name in ("recovery.fstab", "twrp.flags"):
             rows = [s.split() for s in (cfg / name).read_text().splitlines()
                     if s.strip() and not s.startswith("#")]
-            for row, part in zip(rows, inputs.PARTITIONS, strict=True):
-                device = "/dev/block/by-name/" + part
-                if name == "recovery.fstab":
-                    self.assertEqual(row, [device, "/" + part, "emmc", "defaults", "slotselect"])
-                else:
-                    self.assertEqual(row, ["/" + part, "emmc", device,
-                                           "flags=slotselect;flashimg=0;canbewiped=0;wipeingui=0;backup=0"])
+            if name == "recovery.fstab":
+                self.assertTrue(any(row[1:] and row[1] == "/data" for row in rows))
+                self.assertTrue(any(row[1:] and row[1] == "/metadata" for row in rows))
+            else:
+                for part in inputs.PARTITIONS:
+                    self.assertTrue(any(row[0] == "/" + part and "flashimg=1" in row[-1]
+                                        for row in rows))
 
     def test_lock(self):
         items = inputs.pins()
@@ -217,9 +212,9 @@ class PortTests(unittest.TestCase):
                       (ROOT / "BoardConfig.mk").read_text().splitlines())
         policy = (verify.POLICY / "recovery.te").read_text()
         self.assertIn("recovery_only(`", policy)
-        self.assertIn("allow recovery vendor_alioth_diag_drm_device:chr_file", policy)
-        self.assertIn("allow recovery vendor_alioth_diag_backlight:file", policy)
-        self.assertIn("allow init vendor_alioth_diag_usb_mode:file", policy)
+        self.assertIn("allow recovery vendor_alioth_drm_device:chr_file", policy)
+        self.assertIn("allow recovery vendor_alioth_backlight:file", policy)
+        self.assertIn("allow init vendor_alioth_usb_mode:file", policy)
         self.assertNotIn("permissive ", policy)
         self.assertNotIn(" sysfs:file", policy)
         self.assertNotIn(":blk_file", policy)
@@ -332,6 +327,30 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(len(report["issues"]), 3)
         self.assertIsNone(report["kernel"])
         self.assertIsNone(report["boot_nodes"]["boot_b"])
+
+    def test_full_startup_gate(self):
+        values = {"ro.product.device": "alioth", "ro.boot.slot_suffix": "_a",
+                  "init.svc.recovery": "running", "ro.twrp.boot": "1",
+                  "ro.twrp.target.devices": "alioth", "sys.usb.state": "adb",
+                  "sys.usb.configfs": "1", "sys.usb.controller": "a600000.dwc3",
+                  "-r": probe.KERNEL, "/proc/self/mountinfo": self.mounts,
+                  probe.PANEL + "/max_brightness": "2047",
+                  probe.PANEL + "/brightness": "600", probe.BATTERY + "/capacity": "81",
+                  "/proc/bus/input/devices": 'N: Name="fts_ts"'}
+        devices = iter(range(6))
+        def read(*args):
+            if args == ("get-state",):
+                return "recovery"
+            if args[0:2] == ("shell", "getprop"):
+                return values[args[-1]]
+            if args == ("shell", "uname", "-r"):
+                return values["-r"]
+            if args == ("shell", "toybox", "stat", "-L", "-c", "%f:%t:%T", args[-1]):
+                return f"61b0:8:{next(devices)}"
+            if args[1:3] == ("toybox", "blockdev"):
+                return str(probe.PARTITIONS[Path(args[-1]).name[:-2]])
+            return values[args[-1]]
+        self.assertEqual(probe.probe_full(read, "a")["mode"], "full")
 
 
 if __name__ == "__main__":

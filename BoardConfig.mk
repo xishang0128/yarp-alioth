@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Adapted for YARP 16, alioth diagnostic build. See NOTICE.
+# Adapted for TWRP 16 on alioth. See NOTICE.
 DEVICE_PATH := device/xiaomi/alioth
 
 TARGET_ARCH := arm64
@@ -60,24 +60,20 @@ TARGET_OTA_ASSERT_DEVICE := alioth
 TARGET_SCREEN_DENSITY := 440
 BOARD_VENDOR_SEPOLICY_DIRS += $(DEVICE_PATH)/sepolicy/recovery
 
-TW_DEVICE_VERSION := alioth-diag-2
+TW_DEVICE_VERSION := alioth-yarp-1
 TW_DEFAULT_LANGUAGE := zh_CN
-TW_FRAMERATE := 60
+TW_FRAMERATE := 120
 TW_INPUT_BLACKLIST := hbtp_vm
 TW_BRIGHTNESS_PATH := /sys/class/backlight/panel0-backlight/brightness
 TW_MAX_BRIGHTNESS := 2047
 TW_DEFAULT_BRIGHTNESS := 600
 TW_CUSTOM_BATTERY_PATH := /sys/class/power_supply/battery
 TW_NO_HAPTICS := true
-
-# Internal storage and partition management are outside the diagnostic build.
-BOARD_HAS_NO_REAL_SDCARD := true
-TW_NO_USB_STORAGE := true
-TW_NO_FLASH_CURRENT_TWRP := true
-TW_NO_REBOOT_RECOVERY := true
-TW_SKIP_ADDITIONAL_FSTAB := true
+TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO_FBE := true
+TW_INCLUDE_FASTBOOTD := true
+TW_INTERNAL_STORAGE_PATH := /data/media/0
 TW_EXCLUDE_DEFAULT_USB_INIT := true
-TW_EXCLUDE_MTP := true
 TWRP_INCLUDE_LOGCAT := true
 TARGET_USES_LOGD := true
 TARGET_USES_MKE2FS := true

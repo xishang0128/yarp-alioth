@@ -1,8 +1,8 @@
 # YARP · Redmi K40 (alioth)
 
-基于 Android 16 和 YARP GUI2，仅适配标准版 Redmi K40。支持触控、纯色、亮度测试、启动分区检查和 ADB 采样。
+基于 Android 16 和 TWRP GUI2，仅适配标准版 Redmi K40（alioth）。包含安装、备份、还原、挂载、加密存储、MTP、ADB、sideload 和 fastbootd。
 
-**尚未全量编译或真机验证，请勿刷入或用于救砖。** 不提供刷写、擦除、切槽或解密入口。
+当前版本先用临时启动验证，不能作为唯一救援路径。
 
 ## 检查与构建
 

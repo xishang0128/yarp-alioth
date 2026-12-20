@@ -1,6 +1,6 @@
 # Panel and dual-role USB controller on the alioth 4.19 kernel.
-genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/backlight/panel0-backlight/brightness u:object_r:vendor_alioth_diag_backlight:s0
-genfscon sysfs /devices/platform/soc/a600000.ssusb/mode u:object_r:vendor_alioth_diag_usb_mode:s0
+genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/backlight/panel0-backlight/brightness u:object_r:vendor_alioth_backlight:s0
+genfscon sysfs /devices/platform/soc/a600000.ssusb/mode u:object_r:vendor_alioth_usb_mode:s0
 
 # Read only the two battery attributes used by YARP's sysfs monitor.
 genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-02/c440000.qcom,spmi:qcom,pm8150b@2:qcom,qpnp-smb5/power_supply/battery/capacity u:object_r:sysfs_batteryinfo:s0

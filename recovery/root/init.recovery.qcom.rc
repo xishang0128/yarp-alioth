@@ -1,7 +1,10 @@
 on fs
-    # The platform path is also needed on firmware without androidboot.bootdevice.
     wait /dev/block/platform/soc/${ro.boot.bootdevice:-1d84000.ufshc} 5
     symlink /dev/block/platform/soc/${ro.boot.bootdevice:-1d84000.ufshc} /dev/block/bootdevice
+
+on early-fs
+    # Use the panel's highest reported mode while keeping the takeover resolution.
+    setprop twrp.drm.fast_mode 1
 
 on post-fs
     mkdir /tmp/TWRP 0700 root root

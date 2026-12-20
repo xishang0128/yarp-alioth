@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 import zlib
-from inputs import HARDWARE, MANIFEST, MARKER, OVERLAY, PARTITIONS, ROOT, check_pins, hashes, sha
+from inputs import HARDWARE, MANIFEST, OVERLAY, PARTITIONS, ROOT, check_pins, hashes, sha
 
 PAGE = 4096
 LIMIT = PARTITIONS["boot"]
@@ -21,16 +21,16 @@ MAX_RAMDISK = 512 * 1024 * 1024
 ARTIFACT_INPUTS = {
     "hardware.sha256": ROOT / "prebuilt/SHA256SUMS",
     "bootstrap.sha256": ROOT / "ci/inputs.sha256",
+    # Kept as a regression reference for the earlier diagnostic build.
     "diagnostic.patch": ROOT / "ci/diagnostic.patch",
 }
 KERNEL_SHA = hashes(ARTIFACT_INPUTS["hardware.sha256"])["Image"]
-YARP = ROOT / "yarp"
 POLICY = ROOT / "sepolicy/recovery"
 POLICY_MAGIC = b"\x8c\xff\x7c\xf9\x08\0\0\0SE Linux"
-CHECK_FILES = ("system/etc/twrp.flags", "system/etc/yarp-alioth.id", "system/etc/recovery.fstab",
+CHECK_FILES = ("system/etc/twrp.flags", "system/etc/recovery.fstab",
                "init.recovery.usb.rc", "init.recovery.qcom.rc")
 CMDLINE = ("twrpfastboot=1", "printk.devkmsg=on", "androidboot.boot_devices=soc/1d84000.ufshc")
-BINARIES = ("system/bin/init", "system/bin/adbd", "system/bin/recovery")
+BINARIES = ("system/bin/init", "system/bin/adbd", "system/bin/recovery", "system/bin/fastbootd")
 LIBRARIES = ("system/lib64/libgui2.so", "system/lib64/liblvgl_twrp.so")
 RESOURCES = {
     "system/etc/init/hw/init.rc": "48af9784781b3b552afab1c736237921438eae15fa8f688ba147566597ebe3fd",
@@ -130,8 +130,6 @@ def check_ramdisk(files):
     for name, digest in RESOURCES.items():
         require(hashlib.sha256(regular(name)).hexdigest() == digest, f"wrong {name}")
     check_policy(bytes(regular("sepolicy")), bytes(regular("vendor_file_contexts")))
-    for name in ("system/etc/twrp.fstab", "system/bin/fastbootd"):
-        require(name not in files, f"unexpected {name}")
     require("init" in files and stat.S_ISLNK(files["init"][0]) and
             files["init"][1] == b"/system/bin/init", "wrong init symlink")
     for name in BINARIES + LIBRARIES:
@@ -140,9 +138,6 @@ def check_ramdisk(files):
                 elf[18:20] == b"\xb7\0", f"not AArch64 ELF: {name}")
         if name in BINARIES:
             require(files[name][0] & stat.S_IXUSR, f"not executable: {name}")
-    require(MARKER.encode() in bytes(regular("system/bin/recovery")), "diagnostic startup missing")
-    require("YARP · DIAG".encode() in bytes(regular("system/lib64/libgui2.so")),
-            "diagnostic GUI2 missing")
     lines = bytes(regular("prop.default")).decode().splitlines()
     for key, expected in PROPERTIES.items():
         values = {line.split("=", 1)[1] for line in lines if line.startswith(key + "=")}
@@ -166,25 +161,12 @@ def inspect(image):
     compression, raw = unpack(image[offset:offset+rs])
     files = parse_cpio(raw)
     check_ramdisk(files)
-    return dict(device="alioth", scope="diagnostic, untested on hardware", header=version,
+    return dict(device="alioth", scope="full TWRP, untested on hardware", header=version,
                 bytes=len(image), kernel_sha256=digest, cmdline=cmd, ramdisk_bytes=rs,
                 compression=compression, uncompressed_bytes=len(raw),
                 diagnostic_patch_sha256=sha(ARTIFACT_INPUTS["diagnostic.patch"]),
-                diagnostic_sources=source_hashes(),
                 cpio_entries=len(files), boot_sha256=hashlib.sha256(image).hexdigest(),
                 hardware_commit=HARDWARE, manifest_commit=MANIFEST)
-
-
-def source_hashes():
-    return {str(src.relative_to(YARP)): sha(src) for src in sorted(YARP.rglob("*")) if src.is_file()}
-
-
-def check_sources(recovery):
-    for path, digest in source_hashes().items():
-        require(sha(recovery / path) == digest, f"wrong diagnostic source: {path}")
-    for name, digest in RESOURCES.items():
-        path = "etc/init.rc" if name.endswith("/init.rc") else "gui2/resources/fonts/" + Path(name).name
-        require(sha(recovery / path) == digest, f"pinned recovery source mismatch: {path}")
 
 
 def inspect_file(image):
@@ -224,11 +206,8 @@ def main():
     ap = argparse.ArgumentParser()
     group = ap.add_mutually_exclusive_group(required=True)
     group.add_argument("image", nargs="?", type=Path)
-    group.add_argument("--sources", type=Path, help="patched bootable/recovery checkout")
     group.add_argument("--artifact", type=Path, help="unpacked artifact for the current clean commit")
     args = ap.parse_args()
-    if args.sources:
-        return check_sources(args.sources)
     if args.artifact:
         require(not git("status", "--porcelain"), "verify artifacts from a clean checkout")
         report = inspect_artifact(args.artifact, git("rev-parse", "HEAD"))

@@ -69,10 +69,7 @@ python3 "$top/tools/inputs.py" --offline --bootstrap "$bin" --resolved "$manifes
 test -d bootable/recovery/gui2
 test -f vendor/twrp/config/common.mk
 test -d external/lvgl
-git -C bootable/recovery apply --whitespace=error "$report/diagnostic.patch"
-cp -R "$top/yarp/." bootable/recovery/
 git -C bootable/recovery diff --check
-python3 "$top/tools/verify.py" --sources bootable/recovery
 
 dev=device/xiaomi/alioth
 mkdir -p device/xiaomi
@@ -82,7 +79,7 @@ cp -R "$bin/prebuilt" "$dev/"
 cp "$top/prebuilt/SHA256SUMS" "$dev/prebuilt/"
 (cd "$dev/prebuilt" && sha256sum --strict --check SHA256SUMS)
 if [[ $1 == --check ]]; then
-    echo 'Verified pinned sources, diagnostic patch and device inputs. No boot image built.'
+    echo 'Verified pinned sources and device inputs. No boot image built.'
     exit 0
 fi
 
